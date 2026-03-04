@@ -64,7 +64,7 @@ function makeLabel(persons: Person[], generation: number): string {
   const prefix = ROMAN[gen] ?? String(gen + 1);
   const countInGen =
     persons.filter((p) => (p.generation ?? 0) === gen).length + 1;
-  return `${prefix}${countInGen}`;
+  return `${prefix}-${countInGen}`;
 }
 
 export const usePedigreeStore = create<PedigreeState>((set) => ({
@@ -145,7 +145,22 @@ export const usePedigreeStore = create<PedigreeState>((set) => ({
           r.partnerIds.includes(partnerAId) &&
           r.partnerIds.includes(partnerBId),
       );
-      if (already) return state;
+      // 已存在夫妻关系时，升级为近亲婚配（双线）
+      if (already) {
+        if (already.type === 'consanguineous') return state;
+        return {
+          currentCase: {
+            ...state.currentCase,
+            relationships: state.currentCase.relationships.map((r) =>
+              r.id === already.id ? { ...r, type: 'consanguineous' } : r,
+            ),
+            updatedAt: now,
+          },
+          selectedPersonId: state.selectedPersonId,
+          selectedIds: state.selectedIds,
+          history: [...state.history, state.currentCase],
+        };
+      }
 
       const persons = state.currentCase.persons;
       const partnerA = persons.find((p) => p.id === partnerAId);

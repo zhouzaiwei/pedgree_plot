@@ -6,6 +6,7 @@ const sexOptions: { value: Sex; label: string }[] = [
   { value: 'female', label: '女性' },
   { value: 'unknown', label: '未知' },
   { value: 'other', label: '其他' },
+  { value: 'aborted', label: '流产胎儿' },
 ];
 
 const statusOptions: { value: PhenotypeStatus; label: string }[] = [
@@ -126,6 +127,28 @@ export const SidePanel: React.FC = () => {
             updatePerson(person.id, { genotype: e.target.value || undefined })
           }
         />
+      </div>
+      <div className="field">
+        <label htmlFor="genotypeDisplayLineChars">
+          基因型每行字符数（可拖动滑块）
+        </label>
+        <div className="field-row">
+          <input
+            id="genotypeDisplayLineChars"
+            type="range"
+            min={4}
+            max={40}
+            value={person.genotypeDisplayLineChars ?? 12}
+            onChange={(e) =>
+              updatePerson(person.id, {
+                genotypeDisplayLineChars: Number(e.target.value),
+              })
+            }
+          />
+          <span className="field-value">
+            {person.genotypeDisplayLineChars ?? 12}
+          </span>
+        </div>
       </div>
 
       <div className="field">

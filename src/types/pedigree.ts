@@ -1,4 +1,4 @@
-export type Sex = 'male' | 'female' | 'unknown' | 'other';
+export type Sex = 'male' | 'female' | 'unknown' | 'other' | 'aborted';
 
 export type PhenotypeStatus = 'affected' | 'carrier' | 'unaffected' | 'unknown';
 
@@ -19,6 +19,10 @@ export interface Person {
    */
   isProband?: boolean;
   genotype?: string;
+  /**
+   * 基因型在图中显示时的每行字符数，用于自动换行
+   */
+  genotypeDisplayLineChars?: number;
   notes?: string;
   /**
    * 备注是否展示在家系图中

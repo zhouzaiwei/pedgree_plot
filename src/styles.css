@@ -220,6 +220,23 @@ body {
   resize: vertical;
 }
 
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+
+.field-value {
+  font-size: 13px;
+  color: #333;
+  min-width: 1.5em;
+}
+
 @media (max-width: 960px) {
   .main-layout {
     grid-template-columns: 1fr;

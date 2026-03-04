@@ -18,9 +18,25 @@ const PersonNode: React.FC<PersonNodeProps> = ({
 }) => {
   const isMale = person.sex === 'male';
   const isFemale = person.sex === 'female';
+  const isAborted = person.sex === 'aborted';
+  const isUnknown = person.sex === 'unknown' || person.sex === 'other';
   const affected = person.status === 'affected';
+  const isCarrier = person.status === 'carrier';
   const isDeceased = person.lifeStatus === 'deceased';
   const isProband = !!person.isProband;
+  const charsPerLine = person.genotypeDisplayLineChars ?? 12;
+  const genotypeLines: string[] = [];
+  if (person.genotype) {
+    for (let i = 0; i < person.genotype.length; i += charsPerLine) {
+      genotypeLines.push(person.genotype.slice(i, i + charsPerLine));
+    }
+  }
+  const notesLines: string[] = [];
+  if (person.notes) {
+    for (let i = 0; i < person.notes.length; i += 6) {
+      notesLines.push(person.notes.slice(i, i + 6));
+    }
+  }
 
   return (
     <g
@@ -57,13 +73,25 @@ const PersonNode: React.FC<PersonNodeProps> = ({
           strokeWidth={selected ? 3 : 2}
         />
       )}
-      {!isMale && !isFemale && (
+      {isAborted && (
         <polygon
           points="0,-24 -20,18 20,18"
           fill={affected ? '#000000' : '#fff'}
           stroke={selected ? '#ff7043' : '#333'}
           strokeWidth={selected ? 3 : 2}
         />
+      )}
+      {isUnknown && (
+        <polygon
+          points="0,-20 20,0 0,20 -20,0"
+          fill={affected ? '#000000' : '#fff'}
+          stroke={selected ? '#ff7043' : '#333'}
+          strokeWidth={selected ? 3 : 2}
+        />
+      )}
+
+      {isCarrier && (
+        <circle cx={0} cy={0} r={5} fill="#000000" />
       )}
 
       {isDeceased && (
@@ -79,12 +107,10 @@ const PersonNode: React.FC<PersonNodeProps> = ({
 
       {isProband && (
         <g>
-          {/* 箭杆：长方形，45° 斜向，连接边无需等于箭尖底边 */}
           <polygon
             points="-36,28 -28,36 -44,52 -52,44"
             fill="#000000"
           />
-          {/* 箭头：等腰三角形，尖朝右上方指向个体 */}
           <polygon
             points="-24,24 -24,40 -40,24"
             fill="#000000"
@@ -92,31 +118,43 @@ const PersonNode: React.FC<PersonNodeProps> = ({
         </g>
       )}
 
-      <text x={0} y={32} textAnchor="middle" fontSize={12} fill="#333">
+      {/* 标注/编号：图标右上方，大小与生成逻辑不变 */}
+      <text x={22} y={-22} textAnchor="start" fontSize={12} fill="#333">
         {person.label}
       </text>
 
-      {person.showNotes && person.notes && (
+      {/* 基因型/检测结果：原标注位置（图标正下方），按每行字符数自动换行 */}
+      {genotypeLines.length > 0 && (
         <text
           x={0}
-          y={48}
+          y={32}
           textAnchor="middle"
           fontSize={11}
           fill="#555"
         >
-          {(() => {
-            const charsPerLine = 6;
-            const lines: string[] = [];
-            for (let i = 0; i < person.notes!.length; i += charsPerLine) {
-              lines.push(person.notes!.slice(i, i + charsPerLine));
-            }
-            return lines.map((line, idx) => (
-              // eslint-disable-next-line react/no-array-index-key
-              <tspan key={idx} x={0} dy={idx === 0 ? 0 : 14}>
-                {line}
-              </tspan>
-            ));
-          })()}
+          {genotypeLines.map((line, idx) => (
+            // eslint-disable-next-line react/no-array-index-key
+            <tspan key={idx} x={0} dy={idx === 0 ? 0 : 14}>
+              {line}
+            </tspan>
+          ))}
+        </text>
+      )}
+
+      {person.showNotes && notesLines.length > 0 && (
+        <text
+          x={0}
+          y={32 + genotypeLines.length * 14}
+          textAnchor="middle"
+          fontSize={11}
+          fill="#555"
+        >
+          {notesLines.map((line, idx) => (
+            // eslint-disable-next-line react/no-array-index-key
+            <tspan key={idx} x={0} dy={idx === 0 ? 0 : 14}>
+              {line}
+            </tspan>
+          ))}
         </text>
       )}
     </g>
@@ -461,6 +499,8 @@ export const Canvas: React.FC = () => {
           const x1 = p1.position.x;
           const x2 = p2.position.x;
           const midX = (x1 + x2) / 2;
+          const marriageLineY =
+            rel.type === 'consanguineous' ? yParents + 4 : yParents;
 
           const children = rel.childrenIds
             .map((id) => personMap.get(id))
@@ -479,21 +519,42 @@ export const Canvas: React.FC = () => {
 
           return (
             <g key={rel.id}>
-              {/* 父母配偶连线 */}
-              <line
-                x1={x1}
-                y1={yParents}
-                x2={x2}
-                y2={yParents}
-                stroke="#424242"
-                strokeWidth={2}
-              />
+              {/* 父母配偶连线：近亲婚配用双线 */}
+              {rel.type === 'consanguineous' ? (
+                <>
+                  <line
+                    x1={x1}
+                    y1={yParents - 4}
+                    x2={x2}
+                    y2={yParents - 4}
+                    stroke="#424242"
+                    strokeWidth={2}
+                  />
+                  <line
+                    x1={x1}
+                    y1={yParents + 4}
+                    x2={x2}
+                    y2={yParents + 4}
+                    stroke="#424242"
+                    strokeWidth={2}
+                  />
+                </>
+              ) : (
+                <line
+                  x1={x1}
+                  y1={yParents}
+                  x2={x2}
+                  y2={yParents}
+                  stroke="#424242"
+                  strokeWidth={2}
+                />
+              )}
 
               {/* 只有一个子代时：父母中心垂直到唯一子代上方，保持随子代水平移动 */}
               {children.length === 1 && (
                 <line
                   x1={children[0].position.x}
-                  y1={yParents}
+                  y1={marriageLineY}
                   x2={children[0].position.x}
                   y2={children[0].position.y - 20}
                   stroke="#424242"
@@ -510,7 +571,7 @@ export const Canvas: React.FC = () => {
                     {/* 父母中心点到兄弟姐妹公共横线的垂直线 */}
                     <line
                       x1={midX}
-                      y1={yParents}
+                      y1={marriageLineY}
                       x2={midX}
                       y2={ySiblingLine}
                       stroke="#424242"
