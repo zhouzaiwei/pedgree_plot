@@ -7,6 +7,8 @@ import type {
   PhenotypeStatus,
   Sex,
   LifeStatus,
+  TwinInfo,
+  TwinType,
 } from '../types/pedigree';
 
 interface PedigreeState {
@@ -42,6 +44,14 @@ interface PedigreeState {
    * 撤销上一步对家系图的修改
    */
   undo: () => void;
+  /**
+   * 为当前选中的一对兄弟姐妹设置/取消双胞胎类型
+   */
+  setTwinForSelectedSiblings: (twinType: TwinType | null) => void;
+  /**
+   * 为当前选中的一对配偶设置/取消婚后不育标记
+   */
+  setInfertileForSelectedPartners: (isInfertile: boolean) => void;
 }
 
 const SPOUSE_GAP = 200;
@@ -67,6 +77,13 @@ function makeLabel(persons: Person[], generation: number): string {
   return `${prefix}-${countInGen}`;
 }
 
+function sameTwinPair(a: TwinInfo, childIds: string[]): boolean {
+  if (a.childIds.length !== childIds.length) return false;
+  const sortedA = [...a.childIds].sort();
+  const sortedB = [...childIds].sort();
+  return sortedA.every((id, idx) => id === sortedB[idx]);
+}
+
 export const usePedigreeStore = create<PedigreeState>((set) => ({
   currentCase: {
     id: 'demo',
@@ -85,6 +102,16 @@ export const usePedigreeStore = create<PedigreeState>((set) => ({
       const id = nanoid();
       const now = new Date().toISOString();
       const generation = 0;
+
+      // 当创建第一个个体时，将其放在画布中央（与 Canvas viewBox 对应）
+      const isFirstPerson = state.currentCase.persons.length === 0;
+      const position = isFirstPerson
+        ? { x: 600, y: 400 }
+        : {
+            x: 80 + state.currentCase.persons.length * 40,
+            y: 80,
+          };
+
       const person: Person = {
         id,
         label:
@@ -96,10 +123,7 @@ export const usePedigreeStore = create<PedigreeState>((set) => ({
         isProband: false,
         showNotes: false,
         generation,
-        position: {
-          x: 80 + state.currentCase.persons.length * 40,
-          y: 80,
-        },
+        position,
       };
 
       return {
@@ -501,6 +525,90 @@ export const usePedigreeStore = create<PedigreeState>((set) => ({
         selectedPersonId: null,
         selectedIds: [],
         history,
+      };
+    }),
+  setTwinForSelectedSiblings: (twinType) =>
+    set((state) => {
+      const [id1, id2, ...rest] = state.selectedIds;
+      if (!id1 || !id2 || rest.length > 0) return state;
+
+      const now = new Date().toISOString();
+      const relationships = state.currentCase.relationships;
+
+      const partnership = relationships.find(
+        (r) => r.childrenIds.includes(id1) && r.childrenIds.includes(id2),
+      );
+      if (!partnership) return state;
+
+      const pairIds = [id1, id2];
+
+      const existingTwinInfos = partnership.twinInfos ?? [];
+      const filteredTwinInfos = existingTwinInfos.filter(
+        (info) => !sameTwinPair(info, pairIds),
+      );
+
+      const nextTwinInfos =
+        twinType === null
+          ? filteredTwinInfos
+          : [
+              ...filteredTwinInfos,
+              {
+                childIds: pairIds,
+                type: twinType,
+              },
+            ];
+
+      const updatedRelationships = relationships.map((r) =>
+        r.id === partnership.id
+          ? {
+              ...r,
+              twinInfos: nextTwinInfos.length > 0 ? nextTwinInfos : undefined,
+            }
+          : r,
+      );
+
+      return {
+        currentCase: {
+          ...state.currentCase,
+          relationships: updatedRelationships,
+          updatedAt: now,
+        },
+        selectedPersonId: state.selectedPersonId,
+        selectedIds: state.selectedIds,
+        history: [...state.history, state.currentCase],
+      };
+    }),
+  setInfertileForSelectedPartners: (isInfertile) =>
+    set((state) => {
+      const [id1, id2, ...rest] = state.selectedIds;
+      if (!id1 || !id2 || rest.length > 0) return state;
+
+      const now = new Date().toISOString();
+      const relationships = state.currentCase.relationships;
+
+      const partnership = relationships.find(
+        (r) => r.partnerIds.includes(id1) && r.partnerIds.includes(id2),
+      );
+      if (!partnership) return state;
+
+      const updatedRelationships = relationships.map((r) =>
+        r.id === partnership.id
+          ? {
+              ...r,
+              isInfertile: isInfertile ? true : undefined,
+            }
+          : r,
+      );
+
+      return {
+        currentCase: {
+          ...state.currentCase,
+          relationships: updatedRelationships,
+          updatedAt: now,
+        },
+        selectedPersonId: state.selectedPersonId,
+        selectedIds: state.selectedIds,
+        history: [...state.history, state.currentCase],
       };
     }),
 }));

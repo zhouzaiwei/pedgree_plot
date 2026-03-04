@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useRef, useState } from 'react';
 import { usePedigreeStore } from '../store/usePedigreeStore';
-import type { Person } from '../types/pedigree';
+import type { Person, TwinInfo } from '../types/pedigree';
 
 interface PersonNodeProps {
   person: Person;
@@ -517,6 +517,8 @@ export const Canvas: React.FC = () => {
             maxChildX = Math.max(...children.map((c) => c.position.x));
           }
 
+          const twinInfos: TwinInfo[] = rel.twinInfos ?? [];
+
           return (
             <g key={rel.id}>
               {/* 父母配偶连线：近亲婚配用双线 */}
@@ -548,6 +550,36 @@ export const Canvas: React.FC = () => {
                   stroke="#424242"
                   strokeWidth={2}
                 />
+              )}
+
+              {/* 婚后不育符号：配偶连线中点下方双横线 */}
+              {rel.isInfertile && (
+                <g>
+                  <line
+                    x1={midX}
+                    y1={marriageLineY}
+                    x2={midX}
+                    y2={marriageLineY + 50}
+                    stroke="#424242"
+                    strokeWidth={2}
+                  />
+                  <line
+                    x1={midX - 8}
+                    y1={marriageLineY + 50}
+                    x2={midX + 8}
+                    y2={marriageLineY + 50}
+                    stroke="#424242"
+                    strokeWidth={2}
+                  />
+                  <line
+                    x1={midX - 8}
+                    y1={marriageLineY + 54}
+                    x2={midX + 8}
+                    y2={marriageLineY + 54}
+                    stroke="#424242"
+                    strokeWidth={2}
+                  />
+                </g>
               )}
 
               {/* 只有一个子代时：父母中心垂直到唯一子代上方，保持随子代水平移动 */}
@@ -600,6 +632,48 @@ export const Canvas: React.FC = () => {
                     ))}
                   </>
                 )}
+
+              {/* 双胞胎横线：根据 twinInfos 渲染（同卵/未知） */}
+              {twinInfos.map((info) => {
+                if (info.childIds.length !== 2) return null;
+                const [idA, idB] = info.childIds;
+                const childA = personMap.get(idA);
+                const childB = personMap.get(idB);
+                if (!childA || !childB) return null;
+                const x1Twin = childA.position.x;
+                const x2Twin = childB.position.x;
+                const yTwin = Math.min(childA.position.y, childB.position.y) - 10;
+                const midX = (x1Twin + x2Twin) / 2;
+
+                if (info.type === 'dizygotic') {
+                  // 异卵双胞胎：不额外画横线，保持与普通兄弟姐妹相同结构
+                  return null;
+                }
+
+                return (
+                  <g key={`${rel.id}-${idA}-${idB}-twin`}>
+                    <line
+                      x1={x1Twin}
+                      y1={yTwin}
+                      x2={x2Twin}
+                      y2={yTwin}
+                      stroke="#424242"
+                      strokeWidth={2}
+                    />
+                    {info.type === 'unknown' && (
+                      <text
+                        x={midX}
+                        y={yTwin - 4}
+                        textAnchor="middle"
+                        fontSize={11}
+                        fill="#424242"
+                      >
+                        ?
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
             </g>
           );
         })}

@@ -1,5 +1,10 @@
 import { usePedigreeStore } from '../store/usePedigreeStore';
-import type { LifeStatus, PhenotypeStatus, Sex } from '../types/pedigree';
+import type {
+  LifeStatus,
+  PhenotypeStatus,
+  Sex,
+  TwinType,
+} from '../types/pedigree';
 
 const sexOptions: { value: Sex; label: string }[] = [
   { value: 'male', label: '男性' },
@@ -25,10 +30,46 @@ const lifeStatusOptions: { value: LifeStatus; label: string }[] = [
 export const SidePanel: React.FC = () => {
   const currentCase = usePedigreeStore((s) => s.currentCase);
   const selectedPersonId = usePedigreeStore((s) => s.selectedPersonId);
+  const selectedIds = usePedigreeStore((s) => s.selectedIds);
   const updatePerson = usePedigreeStore((s) => s.updatePerson);
   const selectPerson = usePedigreeStore((s) => s.selectPerson);
+  const setTwinForSelectedSiblings = usePedigreeStore(
+    (s) => s.setTwinForSelectedSiblings,
+  );
+  const setInfertileForSelectedPartners = usePedigreeStore(
+    (s) => s.setInfertileForSelectedPartners,
+  );
 
   const person = currentCase.persons.find((p) => p.id === selectedPersonId);
+
+  // 判断当前是否选中了两个兄弟姐妹
+  let twinTypeForSelection: TwinType | null = null;
+  let hasSelectedPartnerPair = false;
+  let selectedPartnerInfertile = false;
+  if (selectedIds.length === 2) {
+    const [id1, id2] = selectedIds;
+    const rel = currentCase.relationships.find(
+      (r) => r.childrenIds.includes(id1) && r.childrenIds.includes(id2),
+    );
+    if (rel && rel.twinInfos && rel.twinInfos.length > 0) {
+      const found = rel.twinInfos.find((info) => {
+        const sorted = [...info.childIds].sort();
+        const pair = [id1, id2].sort();
+        return sorted.length === 2 && sorted[0] === pair[0] && sorted[1] === pair[1];
+      });
+      if (found) {
+        twinTypeForSelection = found.type;
+      }
+    }
+
+    const partnerRel = currentCase.relationships.find(
+      (r) => r.partnerIds.includes(id1) && r.partnerIds.includes(id2),
+    );
+    if (partnerRel) {
+      hasSelectedPartnerPair = true;
+      selectedPartnerInfertile = Boolean(partnerRel.isInfertile);
+    }
+  }
 
   if (!person) {
     return (
@@ -52,6 +93,23 @@ export const SidePanel: React.FC = () => {
         </button>
       </div>
 
+      {hasSelectedPartnerPair && (
+        <div className="field">
+          <label>婚后不育（当前选中一对配偶）</label>
+          <label>
+            <input
+              type="checkbox"
+              checked={selectedPartnerInfertile}
+              onChange={(e) =>
+                setInfertileForSelectedPartners(e.target.checked)
+              }
+            />
+            {' '}
+            标记为婚后不育
+          </label>
+        </div>
+      )}
+
       <div className="field">
         <label htmlFor="label">标注/编号</label>
         <input
@@ -61,6 +119,60 @@ export const SidePanel: React.FC = () => {
           onChange={(e) => updatePerson(person.id, { label: e.target.value })}
         />
       </div>
+
+      {selectedIds.length === 2 && (
+        <div className="field">
+          <label>双胞胎类型（当前选中两名兄弟姐妹）</label>
+          <div className="field-row">
+            <label>
+              <input
+                type="radio"
+                name="twinType"
+                checked={twinTypeForSelection === null}
+                onChange={() => setTwinForSelectedSiblings(null)}
+              />
+              {' '}
+              无
+            </label>
+          </div>
+          <div className="field-row">
+            <label>
+              <input
+                type="radio"
+                name="twinType"
+                checked={twinTypeForSelection === 'dizygotic'}
+                onChange={() => setTwinForSelectedSiblings('dizygotic')}
+              />
+              {' '}
+              异卵双胞胎
+            </label>
+          </div>
+          <div className="field-row">
+            <label>
+              <input
+                type="radio"
+                name="twinType"
+                checked={twinTypeForSelection === 'monozygotic'}
+                onChange={() => setTwinForSelectedSiblings('monozygotic')}
+              />
+              {' '}
+              同卵双胞胎
+            </label>
+          </div>
+          <div className="field-row">
+            <label>
+              <input
+                type="radio"
+                name="twinType"
+                checked={twinTypeForSelection === 'unknown'}
+                onChange={() => setTwinForSelectedSiblings('unknown')}
+              />
+              {' '}
+              未知是否同卵
+            </label>
+          </div>
+        </div>
+      )}
 
       <div className="field">
         <label htmlFor="sex">性别</label>
