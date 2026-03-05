@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/react';
 import { TopBar } from './components/TopBar';
 import { Canvas } from './components/Canvas';
 import { SidePanel } from './components/SidePanel';
@@ -12,6 +13,7 @@ const App: React.FC = () => {
         </div>
         <SidePanel />
       </main>
+      <Analytics />
     </div>
   );
 };
