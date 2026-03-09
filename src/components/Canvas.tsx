@@ -379,8 +379,13 @@ export const Canvas: React.FC = () => {
   const handleExportSvg = () => {
     const svg = svgRef.current;
     if (!svg) return;
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    const gridRect = clone.querySelector('rect[fill="url(#smallGrid)"]');
+    if (gridRect) {
+      gridRect.setAttribute('fill', '#ffffff');
+    }
     const serializer = new XMLSerializer();
-    let source = serializer.serializeToString(svg);
+    let source = serializer.serializeToString(clone);
     if (!source.match(/^<svg[^>]+xmlns="http:\/\/www.w3.org\/2000\/svg"/)) {
       source = source.replace(
         /^<svg/,
