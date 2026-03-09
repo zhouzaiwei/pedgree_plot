@@ -123,10 +123,10 @@ const PersonNode: React.FC<PersonNodeProps> = ({
         {person.label}
       </text>
 
-      {/* 基因型/检测结果：原标注位置（图标正下方），按每行字符数自动换行 */}
+      {/* 基因型/检测结果：图标正下方；先证者时右移避免与先证者箭头重叠 */}
       {genotypeLines.length > 0 && (
         <text
-          x={0}
+          x={isProband ? 36 : 0}
           y={32}
           textAnchor="middle"
           fontSize={11}
@@ -134,7 +134,7 @@ const PersonNode: React.FC<PersonNodeProps> = ({
         >
           {genotypeLines.map((line, idx) => (
             // eslint-disable-next-line react/no-array-index-key
-            <tspan key={idx} x={0} dy={idx === 0 ? 0 : 14}>
+            <tspan key={idx} x={isProband ? 36 : 0} dy={idx === 0 ? 0 : 14}>
               {line}
             </tspan>
           ))}
@@ -143,7 +143,7 @@ const PersonNode: React.FC<PersonNodeProps> = ({
 
       {person.showNotes && notesLines.length > 0 && (
         <text
-          x={0}
+          x={isProband ? 36 : 0}
           y={32 + genotypeLines.length * 14}
           textAnchor="middle"
           fontSize={11}
@@ -151,7 +151,7 @@ const PersonNode: React.FC<PersonNodeProps> = ({
         >
           {notesLines.map((line, idx) => (
             // eslint-disable-next-line react/no-array-index-key
-            <tspan key={idx} x={0} dy={idx === 0 ? 0 : 14}>
+            <tspan key={idx} x={isProband ? 36 : 0} dy={idx === 0 ? 0 : 14}>
               {line}
             </tspan>
           ))}
@@ -404,8 +404,13 @@ export const Canvas: React.FC = () => {
   const handleExportPng = () => {
     const svg = svgRef.current;
     if (!svg) return;
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    const gridRect = clone.querySelector('rect[fill="url(#smallGrid)"]');
+    if (gridRect) {
+      gridRect.setAttribute('fill', '#ffffff');
+    }
     const serializer = new XMLSerializer();
-    const source = serializer.serializeToString(svg);
+    const source = serializer.serializeToString(clone);
     const svgBlob = new Blob([source], {
       type: 'image/svg+xml;charset=utf-8',
     });
@@ -414,7 +419,7 @@ export const Canvas: React.FC = () => {
     img.onload = () => {
       const canvas = document.createElement('canvas');
       const bbox = svg.getBoundingClientRect();
-      const width = bbox.width || 1200;
+      const width = bbox.width || 1600;
       const height = bbox.height || 800;
       canvas.width = width;
       canvas.height = height;
@@ -450,7 +455,7 @@ export const Canvas: React.FC = () => {
       <svg
         ref={svgRef}
         className="canvas-svg"
-        viewBox="0 0 1200 800"
+        viewBox="0 0 1600 800"
         onMouseDown={handleBackgroundMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
@@ -467,7 +472,7 @@ export const Canvas: React.FC = () => {
             <path
               d="M 20 0 L 0 0 0 20"
               fill="none"
-              stroke="#e0e0e0"
+              stroke="#c8c8c8"
               strokeWidth="0.5"
             />
           </pattern>

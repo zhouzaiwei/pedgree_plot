@@ -106,7 +106,7 @@ export const usePedigreeStore = create<PedigreeState>((set) => ({
       // 当创建第一个个体时，将其放在画布中央（与 Canvas viewBox 对应）
       const isFirstPerson = state.currentCase.persons.length === 0;
       const position = isFirstPerson
-        ? { x: 600, y: 400 }
+        ? { x: 800, y: 400 }
         : {
             x: 80 + state.currentCase.persons.length * 40,
             y: 80,
